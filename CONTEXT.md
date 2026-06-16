@@ -13,7 +13,7 @@ _Avoid_: session, run, extraction session
 _Avoid_: 聊天区域, chat area, content pane
 
 **选区**：
-用户通过 Tkinter 半透明 overlay 在屏幕上拖拽绘制的矩形框，标记消息区域的屏幕坐标。
+用户通过 AppKit NSWindow 全屏半透明 overlay 在屏幕上拖拽绘制的矩形框，标记消息区域的屏幕坐标。
 _Avoid_: 框选, crop zone, ROI
 
 **气泡**：

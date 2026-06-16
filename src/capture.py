@@ -1,12 +1,15 @@
 """截图与选区 overlay 模块。
 
 提供：
-- select_region() -> (x, y, w, h) | None
-- capture(x, y, w, h) -> str (临时文件路径)
+- select_region() -> Rect | None
+- capture_region(rect) -> str (临时文件路径)
+- cleanup_temp()
+
+选区通过 AppKit NSWindow 全屏半透明 overlay 实现，用户拖拽绘制矩形。
 """
 
-import sys
 from dataclasses import dataclass
+import os
 
 
 @dataclass
@@ -20,100 +23,101 @@ class Rect:
 TEMP_FILE = "/tmp/wechat_qa_temp.png"
 
 
-class _RegionSelector:
-    """全屏半透明 overlay，用户拖拽框选区域。"""
+def _make_selection_view(frame):
+    """创建自定义 NSView 子类用于绘制选区矩形。"""
+    import AppKit
+    import objc
 
-    def __init__(self):
-        import tkinter as tk
+    class SelectionView(AppKit.NSView):
+        mouseDownPoint = None
+        currentPoint = None
+        selection = None
 
-        self.root = tk.Tk()
-        self.root.title("框选消息区域 — 拖拽后松开，Esc 取消")
+        def mouseDown_(self, event):
+            self.mouseDownPoint = event.locationInWindow()
+            self.currentPoint = self.mouseDownPoint
+            self.setNeedsDisplay_(True)
 
-        screen_w = self.root.winfo_screenwidth()
-        screen_h = self.root.winfo_screenheight()
+        def mouseDragged_(self, event):
+            self.currentPoint = event.locationInWindow()
+            self.setNeedsDisplay_(True)
 
-        self.root.overrideredirect(True)
-        self.root.attributes('-topmost', True)
-        self.root.attributes('-alpha', 0.35)
-        self.root.configure(bg='black')
-        self.root.geometry(f"{screen_w}x{screen_h}+0+0")
+        def mouseUp_(self, event):
+            self.currentPoint = event.locationInWindow()
+            if self.mouseDownPoint and self.currentPoint:
+                p1 = self.mouseDownPoint
+                p2 = self.currentPoint
+                x1 = min(p1.x, p2.x)
+                y1 = min(p1.y, p2.y)
+                w = abs(p2.x - p1.x)
+                h = abs(p2.y - p1.y)
+                if w >= 20 and h >= 20:
+                    screen_h = self.frame().size.height
+                    self.selection = {
+                        "x": int(x1),
+                        "y": int(screen_h - y1 - h),
+                        "w": int(w),
+                        "h": int(h),
+                    }
+            self.window().orderOut_(None)
+            AppKit.NSApp.stop_(None)
 
-        self.canvas = tk.Canvas(
-            self.root, bg='black', highlightthickness=0,
-            cursor='cross'
-        )
-        self.canvas.pack(fill=tk.BOTH, expand=True)
+        def drawRect_(self, rect):
+            AppKit.NSColor.colorWithWhite_alpha_(0.0, 0.35).set()
+            AppKit.NSBezierPath.fillRect_(rect)
 
-        self.canvas.create_text(
-            screen_w // 2, 40,
-            text="拖拽框选微信消息区域，松开确认 | Esc 取消",
-            fill='white', font=('', 18)
-        )
+            if self.mouseDownPoint and self.currentPoint:
+                x1 = min(self.mouseDownPoint.x, self.currentPoint.x)
+                y1 = min(self.mouseDownPoint.y, self.currentPoint.y)
+                x2 = max(self.mouseDownPoint.x, self.currentPoint.x)
+                y2 = max(self.mouseDownPoint.y, self.currentPoint.y)
+                sel_rect = AppKit.NSMakeRect(x1, y1, x2 - x1, y2 - y1)
+                AppKit.NSColor.clearColor().set()
+                AppKit.NSBezierPath.fillRect_(sel_rect)
+                AppKit.NSColor.colorWithRed_green_blue_alpha_(0.0, 1.0, 0.53, 1.0).set()
+                AppKit.NSBezierPath.strokeRect_(sel_rect)
 
-        self._start_x: int | None = None
-        self._start_y: int | None = None
-        self._rect_id: int | None = None
-        self.selection: Rect | None = None
+        def keyDown_(self, event):
+            self.window().orderOut_(None)
+            AppKit.NSApp.stop_(None)
 
-        self.canvas.bind('<ButtonPress-1>', self._on_press)
-        self.canvas.bind('<B1-Motion>', self._on_drag)
-        self.canvas.bind('<ButtonRelease-1>', self._on_release)
-        self.root.bind('<Escape>', self._on_cancel)
-        self.root.bind('<q>', self._on_cancel)
-        self.root.after(100, self.root.focus_force)
-
-    def _on_press(self, event):
-        self._start_x = event.x
-        self._start_y = event.y
-        if self._rect_id is not None:
-            self.canvas.delete(self._rect_id)
-        self._rect_id = self.canvas.create_rectangle(
-            self._start_x, self._start_y, self._start_x, self._start_y,
-            outline='#00ff88', width=2
-        )
-
-    def _on_drag(self, event):
-        if self._rect_id is not None and self._start_x is not None:
-            self.canvas.coords(
-                self._rect_id,
-                self._start_x, self._start_y,
-                event.x, event.y
-            )
-
-    def _on_release(self, event):
-        if self._start_x is None or self._start_y is None:
-            return
-        x1 = min(self._start_x, event.x)
-        y1 = min(self._start_y, event.y)
-        x2 = max(self._start_x, event.x)
-        y2 = max(self._start_y, event.y)
-        w = x2 - x1
-        h = y2 - y1
-        if w < 20 or h < 20:
-            return
-        self.selection = Rect(x=int(x1), y=int(y1), w=int(w), h=int(h))
-        self.root.quit()
-
-    def _on_cancel(self, event=None):
-        self.selection = None
-        self.root.quit()
-
-    def run(self) -> Rect | None:
-        """启动 overlay，阻塞至用户完成选区或取消。"""
-        try:
-            self.root.mainloop()
-            return self.selection
-        finally:
-            try:
-                self.root.destroy()
-            except Exception:
-                pass
+    view = SelectionView.alloc().initWithFrame_(frame)
+    view.setWantsLayer_(True)
+    return view
 
 
 def select_region() -> Rect | None:
-    """弹出全屏 overlay 让用户框选区域。返回 Rect 或 None（用户取消）。"""
-    selector = _RegionSelector()
-    return selector.run()
+    """弹出全屏半透明 overlay 让用户框选区域。返回 Rect 或 None（用户取消）。"""
+    import AppKit
+
+    app = AppKit.NSApplication.sharedApplication()
+
+    screen = AppKit.NSMainMenuWindowScreens()[0] if hasattr(AppKit, 'NSMainMenuWindowScreens') else AppKit.NSScreen.mainScreen()
+    frame = screen.frame()
+
+    window = AppKit.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+        frame,
+        AppKit.NSWindowStyleMaskBorderless,
+        AppKit.NSBackingStoreBuffered,
+        False,
+    )
+    window.setLevel_(AppKit.NSStatusWindowLevel + 1)
+    window.setOpaque_(False)
+    window.setBackgroundColor_(AppKit.NSColor.clearColor())
+    window.setIgnoresMouseEvents_(False)
+    window.setAcceptsMouseMovedEvents_(True)
+
+    view = _make_selection_view(frame)
+    window.setContentView_(view)
+    window.makeKeyAndOrderFront_(None)
+
+    app.run()
+
+    sel = view.selection
+    if sel is None:
+        return None
+
+    return Rect(x=sel["x"], y=sel["y"], w=sel["w"], h=sel["h"])
 
 
 def capture_region(rect: Rect) -> str:
@@ -149,9 +153,8 @@ def capture_region(rect: Rect) -> str:
     return TEMP_FILE
 
 
-def cleanup_temp():
+def cleanup_temp() -> None:
     """删除临时截图文件（幂等）。"""
-    import os
     try:
         os.remove(TEMP_FILE)
     except FileNotFoundError:

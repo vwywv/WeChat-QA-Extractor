@@ -12,7 +12,7 @@ created: 2026-06-16
 
 一个 macOS 桌面 CLI 工具，每次运行时：
 
-1. 用户通过 Tkinter 半透明 overlay 框选微信消息区域的屏幕坐标
+1. 用户通过 AppKit NSWindow 全屏半透明 overlay 框选微信消息区域的屏幕坐标
 2. 用户输入对方名称、可选的停止关键字、最大抓取条数（双重确认）
 3. 程序从用户所在位置开始，循环：截图 → Vision OCR 识别文本 → 按气泡左右颜色区分 `[我]`/`[对方名称]` → 向上滚动 → 去重合并
 4. 到达停止条件后，格式化输出为 QA 对话文本并写入系统剪贴板
@@ -81,7 +81,7 @@ src/
 
 ### 交互流程
 
-1. 提示用户框选消息区域（Tkinter overlay）
+1. 提示用户框选消息区域（AppKit NSWindow overlay）
 2. 依次输入：对方名称 → 停止关键字（回车跳过）→ 最大条数
 3. 展示运行参数，要求用户键入 `yes` 双重确认
 4. 开始抓取，滚动循环
@@ -105,8 +105,8 @@ src/
 
 ### 依赖库
 
+- `pyobjc-framework-Cocoa` — AppKit overlay + Foundation
 - `pyobjc-framework-Quartz` — CoreGraphics 截图
-- `pyobjc-framework-ApplicationServices` — HIServices + Vision
 - `pyobjc-framework-Vision` — VNRecognizeTextRequest（OCR）
 - `pyperclip` — 剪贴板写入
 
@@ -121,7 +121,7 @@ src/
 1. **`extractor` — 编排核心**
    - 测试临时文件在正常退出、Ctrl+C、异常崩溃三种路径下均被删除
    - 测试滚动循环硬上限不被突破
-   - 测试 `KeyboardInterrupt` 不残留 Tkinter 窗口或 CGEvent
+   - 测试 `KeyboardInterrupt` 不残留 overlay 窗口或 CGEvent
 
 2. **`scroller` — 滚动**
    - 测试坐标合法性（不滚出屏幕边界）
