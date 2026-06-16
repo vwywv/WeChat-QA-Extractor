@@ -67,7 +67,7 @@ def run() -> None:
         counterpart_name=counterpart_name,
         stop_keyword=stop_keyword,
         max_records=max_records,
-        screen_width=region.w,
+        image_width=region.w,
     )
 
     output = format_records(records, counterpart_name)

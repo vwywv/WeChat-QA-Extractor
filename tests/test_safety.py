@@ -28,7 +28,7 @@ class TestExtractorSafety:
             counterpart_name="张三",
             stop_keyword=None,
             max_records=10,
-            screen_width=400,
+            image_width=400,
         )
 
         mock_cleanup.assert_called()
@@ -47,7 +47,7 @@ class TestExtractorSafety:
                 counterpart_name="张三",
                 stop_keyword=None,
                 max_records=10,
-                screen_width=400,
+                image_width=400,
             )
 
         mock_cleanup.assert_called()
@@ -66,7 +66,7 @@ class TestExtractorSafety:
                 counterpart_name="张三",
                 stop_keyword=None,
                 max_records=10,
-                screen_width=400,
+                image_width=400,
             )
 
         mock_cleanup.assert_called()
@@ -86,7 +86,7 @@ class TestExtractorSafety:
             counterpart_name="张三",
             stop_keyword=None,
             max_records=max_records,
-            screen_width=400,
+            image_width=400,
         )
 
         # max_scroll_attempts = max_records * 3 = 15
@@ -121,7 +121,7 @@ class TestScrollerSafety:
 
 class TestParserSafety:
     def test_empty_input_returns_empty(self):
-        records = parse_messages([], counterpart_name="张三", screen_width=400)
+        records = parse_messages([], counterpart_name="张三", image_width=400)
         assert records == []
 
     def test_all_noise_returns_empty(self):
@@ -129,7 +129,7 @@ class TestParserSafety:
             {"text": "上午 10:32", "bbox": (180, 50, 60, 20)},
             {"text": "你撤回了一条消息", "bbox": (150, 80, 120, 20)},
         ]
-        records = parse_messages(ocr, counterpart_name="张三", screen_width=400)
+        records = parse_messages(ocr, counterpart_name="张三", image_width=400)
         assert records == []
 
     def test_all_duplicates_returns_single(self):
@@ -138,16 +138,16 @@ class TestParserSafety:
             {"text": "重复", "bbox": (50, 150, 50, 30)},
             {"text": "重复", "bbox": (50, 200, 50, 30)},
         ]
-        records = parse_messages(ocr, counterpart_name="张三", screen_width=400)
+        records = parse_messages(ocr, counterpart_name="张三", image_width=400)
         assert len(records) == 1
 
     def test_whitespace_only_filtered(self):
         ocr = [{"text": "   ", "bbox": (50, 100, 50, 30)}]
-        records = parse_messages(ocr, counterpart_name="张三", screen_width=400)
+        records = parse_messages(ocr, counterpart_name="张三", image_width=400)
         assert records == []
 
-    def test_large_screen_width_works(self):
+    def test_large_image_width_works(self):
         ocr = [{"text": "消息", "bbox": (100, 100, 50, 30)}]
-        records = parse_messages(ocr, counterpart_name="张三", screen_width=3840)
+        records = parse_messages(ocr, counterpart_name="张三", image_width=3840)
         assert len(records) == 1
         assert records[0].role == "我"

@@ -11,6 +11,11 @@
 from dataclasses import dataclass
 import os
 
+import AppKit
+import objc
+import Quartz
+import Foundation
+
 
 @dataclass
 class Rect:
@@ -25,8 +30,6 @@ TEMP_FILE = "/tmp/wechat_qa_temp.png"
 
 def _make_selection_view(frame):
     """创建自定义 NSView 子类用于绘制选区矩形。"""
-    import AppKit
-    import objc
 
     class SelectionView(AppKit.NSView):
         mouseDownPoint = None
@@ -88,8 +91,6 @@ def _make_selection_view(frame):
 
 def select_region() -> Rect | None:
     """弹出全屏半透明 overlay 让用户框选区域。返回 Rect 或 None（用户取消）。"""
-    import AppKit
-
     app = AppKit.NSApplication.sharedApplication()
 
     screen = AppKit.NSMainMenuWindowScreens()[0] if hasattr(AppKit, 'NSMainMenuWindowScreens') else AppKit.NSScreen.mainScreen()
@@ -122,9 +123,6 @@ def select_region() -> Rect | None:
 
 def capture_region(rect: Rect) -> str:
     """截取屏幕指定区域并写入临时文件，返回文件路径。"""
-    import Quartz
-    import Foundation
-
     region = Quartz.CGRectMake(
         float(rect.x), float(rect.y),
         float(rect.w), float(rect.h)

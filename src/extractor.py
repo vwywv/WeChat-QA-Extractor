@@ -1,6 +1,6 @@
 """extractor.py - 抓取任务编排核心（deep module）。
 
-单一入口 extract(region, counterpart_name, stop_keyword, max_records)，
+单一入口 extract(region, counterpart_name, stop_keyword, max_records, image_width)，
 封装截图 → OCR → 解析 → 滚动的完整循环。
 """
 
@@ -15,7 +15,7 @@ def extract(
     counterpart_name: str,
     stop_keyword: str | None,
     max_records: int,
-    screen_width: int,
+    image_width: int,
 ) -> list[Record]:
     """执行抓取任务，返回去重后的聊天记录列表。
 
@@ -24,7 +24,7 @@ def extract(
         counterpart_name: 对方名称
         stop_keyword: 停止关键字（None 表示不限制）
         max_records: 最大抓取条数
-        screen_width: 屏幕宽度，用于气泡归属判断
+        image_width: 截图区域宽度，用于气泡归属判断
 
     Returns:
         去重后的 Record 列表
@@ -44,7 +44,7 @@ def extract(
         while scroll_count < max_scroll_attempts:
             temp_path = capture_region(rect)
             ocr_results = recognize_text(temp_path, image_width=w, image_height=h)
-            new_records = parse_messages(ocr_results, counterpart_name, screen_width)
+            new_records = parse_messages(ocr_results, counterpart_name, image_width)
 
             for record in new_records:
                 if record.text not in seen_texts:

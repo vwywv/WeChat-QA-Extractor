@@ -28,7 +28,7 @@ class TestExtractionBasic:
             counterpart_name="张三",
             stop_keyword=None,
             max_records=10,
-            screen_width=400,
+            image_width=400,
         )
 
         assert len(records) >= 1
@@ -53,7 +53,7 @@ class TestStopConditions:
             counterpart_name="张三",
             stop_keyword=None,
             max_records=3,
-            screen_width=400,
+            image_width=400,
         )
 
         assert len(records) >= 3
@@ -73,7 +73,7 @@ class TestStopConditions:
             counterpart_name="张三",
             stop_keyword="那先这样",
             max_records=100,
-            screen_width=400,
+            image_width=400,
         )
 
         assert any("那先这样" in r.text for r in records)
@@ -96,7 +96,7 @@ class TestHardLimit:
             counterpart_name="张三",
             stop_keyword=None,
             max_records=100,
-            screen_width=400,
+            image_width=400,
         )
 
         # max_scroll_attempts = max_records * 3 = 300
@@ -119,7 +119,7 @@ class TestCleanup:
             counterpart_name="张三",
             stop_keyword=None,
             max_records=10,
-            screen_width=400,
+            image_width=400,
         )
 
         mock_cleanup.assert_called()
@@ -138,7 +138,7 @@ class TestCleanup:
                 counterpart_name="张三",
                 stop_keyword=None,
                 max_records=10,
-                screen_width=400,
+                image_width=400,
             )
 
         mock_cleanup.assert_called()
@@ -157,7 +157,7 @@ class TestCleanup:
                 counterpart_name="张三",
                 stop_keyword=None,
                 max_records=10,
-                screen_width=400,
+                image_width=400,
             )
 
         mock_cleanup.assert_called()

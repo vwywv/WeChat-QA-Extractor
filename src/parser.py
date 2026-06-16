@@ -48,14 +48,14 @@ def _is_noise(text: str) -> bool:
 def parse_messages(
     ocr_results: list[dict],
     counterpart_name: str,
-    screen_width: int,
+    image_width: int,
 ) -> list[Record]:
     """将 OCR 结果解析为聊天记录列表。
 
     Args:
         ocr_results: OCR 返回的 [{text, bbox}] 列表，bbox 为 (x, y, w, h)
         counterpart_name: 对方名称
-        screen_width: 屏幕宽度，用于判断左右气泡归属
+        image_width: 截图区域宽度，用于判断左右气泡归属
 
     Returns:
         去重后的 Record 列表
@@ -63,7 +63,7 @@ def parse_messages(
     if not ocr_results:
         return []
 
-    mid_x = screen_width / 2
+    mid_x = image_width / 2
     seen_texts: set[str] = set()
     records: list[Record] = []
 
